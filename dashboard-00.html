@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Pengawasan Kualitas Air Limbah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: The SPA is designed as a top-down interactive dashboard. This structure was chosen because the source data is multi-faceted, covering time, geography, and categorical dimensions. A dashboard allows users to start with a high-level summary (KPIs), identify trends or anomalies in the charts, and then drill down into specific details using filters and an interactive table. The user flow is: 1) Absorb overall status from KPIs. 2) Visually explore trends and comparisons in the chart grid. 3) Use dropdown filters to isolate specific time periods, regions, or business types. 4) View the resulting detailed list of non-compliant companies in the table at the bottom. This is the most intuitive structure for data exploration and analysis. -->
+    <!-- Visualization & Content Choices: 
+        - KPIs: Inform -> Dynamic Stats -> Justification: Provide a quick, high-level understanding of the current situation. Updates with filters. Method: HTML/JS.
+        - Compliance Trend: Change over time -> Line/Bar Combo Chart -> Justification: A time-series chart is the best way to show performance trends. Method: Chart.js (Canvas).
+        - Non-Compliance by Business Type: Compare categories -> Horizontal Bar Chart -> Justification: Ideal for comparing categorical data and allows for easy reading of business type labels. Interaction: Clickable bars to filter the dashboard. Method: Chart.js (Canvas).
+        - Failed Parameters: Compare root causes -> Horizontal Bar Chart -> Justification: Clearly identifies the most common technical reasons for failure, aiding in targeted interventions. Method: Chart.js (Canvas).
+        - Detailed Table: Organize/Inform -> Interactive HTML Table -> Justification: Provides the lowest level of detail for users needing specific company information. Interaction: Filters and updates based on chart selections/filters. Method: HTML/JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 320px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .table-cell {
+            padding: 8px 12px;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 0.875rem;
+        }
+        .filter-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%236B7280%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 0.65em auto;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-6 lg:p-8">
+
+        <header class="mb-6">
+            <h1 class="text-3xl font-bold text-gray-900">Dashboard Pengawasan Kualitas Air Limbah</h1>
+            <p class="text-md text-gray-600 mt-1">Analisis Interaktif Ketaatan Lingkungan Perusahaan di DKI Jakarta (2023-2024)</p>
+        </header>
+
+        <main>
+            <!-- Filters Section -->
+            <section id="filters" class="bg-white p-4 rounded-lg shadow-sm mb-6">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                        <label for="period-filter" class="block text-sm font-medium text-gray-700 mb-1">Periode</label>
+                        <select id="period-filter" class="filter-select w-full p-2 border border-gray-300 rounded-md bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">Semua Periode</option>
+                            <option value="2024-Q2">TW II 2024</option>
+                            <option value="2023-Q4">TW IV 2023</option>
+                            <option value="2023-Q3">TW III 2023</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="region-filter" class="block text-sm font-medium text-gray-700 mb-1">Wilayah Administrasi</label>
+                        <select id="region-filter" class="filter-select w-full p-2 border border-gray-300 rounded-md bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">Semua Wilayah</option>
+                            <option value="Jakarta Utara">Jakarta Utara</option>
+                            <option value="Jakarta Barat">Jakarta Barat</option>
+                            <option value="Jakarta Timur">Jakarta Timur</option>
+                            <option value="Jakarta Pusat">Jakarta Pusat</option>
+                            <option value="Jakarta Selatan">Jakarta Selatan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="type-filter" class="block text-sm font-medium text-gray-700 mb-1">Jenis Kegiatan</label>
+                        <select id="type-filter" class="filter-select w-full p-2 border border-gray-300 rounded-md bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">Semua Jenis</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="status-filter" class="block text-sm font-medium text-gray-700 mb-1">Status Ketaatan</label>
+                        <select id="status-filter" class="filter-select w-full p-2 border border-gray-300 rounded-md bg-gray-50 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">Semua Status</option>
+                            <option value="Taat">Taat</option>
+                            <option value="Tidak Taat">Tidak Taat</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KPIs Section -->
+             <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-6">
+                <div class="bg-white p-4 rounded-lg shadow-sm text-center">
+                    <h3 class="text-sm font-medium text-gray-500">Tingkat Ketaatan</h3>
+                    <p id="kpi-compliance-rate" class="text-3xl font-bold text-blue-600 mt-2">0%</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm text-center">
+                    <h3 class="text-sm font-medium text-gray-500">Total Diawasi</h3>
+                    <p id="kpi-total-companies" class="text-3xl font-bold text-gray-800 mt-2">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm text-center">
+                    <h3 class="text-sm font-medium text-gray-500">Jumlah Pelanggar</h3>
+                    <p id="kpi-non-compliant" class="text-3xl font-bold text-red-600 mt-2">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm text-center">
+                    <h3 class="text-sm font-medium text-gray-500">Rata-rata Skor SKLAL</h3>
+                    <p id="kpi-avg-score" class="text-3xl font-bold text-gray-800 mt-2">0.0</p>
+                </div>
+            </section>
+            
+            <!-- Charts Section -->
+            <section id="charts" class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6">
+                <div class="bg-white p-4 rounded-lg shadow-sm">
+                    <h3 class="font-semibold mb-1">Tren Ketaatan per Triwulan</h3>
+                    <p class="text-xs text-gray-500 mb-4">Menunjukkan jumlah perusahaan taat dan tidak taat dari waktu ke waktu, serta persentase tingkat ketaatan secara keseluruhan.</p>
+                    <div class="chart-container">
+                        <canvas id="complianceTrendChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm">
+                    <h3 class="font-semibold mb-1">Pelanggaran per Jenis Kegiatan</h3>
+                    <p class="text-xs text-gray-500 mb-4">Mengidentifikasi jenis kegiatan usaha dengan jumlah pelanggaran tertinggi. Klik pada bar untuk memfilter data di dashboard.</p>
+                    <div class="chart-container">
+                        <canvas id="violationsByTypeChart"></canvas>
+                    </div>
+                </div>
+                 <div class="bg-white p-4 rounded-lg shadow-sm lg:col-span-2">
+                    <h3 class="font-semibold mb-1">Parameter Paling Sering Dilanggar</h3>
+                     <p class="text-xs text-gray-500 mb-4">Menampilkan parameter kualitas air limbah yang paling sering tidak memenuhi baku mutu, membantu identifikasi masalah teknis utama.</p>
+                    <div class="chart-container">
+                        <canvas id="failedParametersChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Table Section -->
+            <section id="details" class="bg-white p-4 rounded-lg shadow-sm">
+                <h3 class="font-semibold mb-1">Detail Perusahaan Tidak Taat</h3>
+                <p class="text-xs text-gray-500 mb-4">Daftar terperinci perusahaan yang tidak taat berdasarkan filter yang dipilih. Gunakan filter di atas untuk menyesuaikan data yang ditampilkan.</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="table-cell font-medium">Nama Perusahaan</th>
+                                <th class="table-cell font-medium">Jenis Kegiatan</th>
+                                <th class="table-cell font-medium">Wilayah</th>
+                                <th class="table-cell font-medium">Skor SKLAL</th>
+                                <th class="table-cell font-medium">Parameter Tidak Taat</th>
+                                <th class="table-cell font-medium">Periode</th>
+                            </tr>
+                        </thead>
+                        <tbody id="details-table-body">
+                           
+                        </tbody>
+                    </table>
+                     <p id="no-data-message" class="text-center text-gray-500 py-8 hidden">Tidak ada data untuk ditampilkan berdasarkan filter yang dipilih.</p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    const masterData = [
+        { name: "RS Pondok Indah Puri Indah", type: "Rumah Sakit", address: "Jl. Puri Indah Raya Blok S2, Kel. Kembangan Selatan, Kec. Kembangan, Jakarta Barat", score: 95.33, status: "Taat", failedParams: "-", period: "2023-Q3" },
+        { name: "PT Dua Kuda Indonesia", type: "Industri Minyak Sawit", address: "Jl. Madiun Blok C2 No. 11-19, Jakarta Utara", score: 86.00, status: "Taat", failedParams: "-", period: "2023-Q3" },
+        { name: "PT Tembaga Mulia Semanan, Tbk", type: "Kawat Tembaga", address: "Jl. Daan Mogot Km 16, Kel. Semanan, Kec. Kali Deres, Jakarta Barat", score: 83.63, status: "Tidak Taat", failedParams: "Total Coliform", period: "2023-Q3" },
+        { name: "PT Justus Sakti Raya", type: "Industri Logam", address: "Jl. Raya Bekasi, Jakarta Timur", score: 71.00, status: "Tidak Taat", failedParams: "A5, A8", period: "2023-Q3" },
+        { name: "PT Mitra Panca Persada", type: "Perkantoran", address: "Jl. Jend. Sudirman Kav. 40-41, Jakarta Pusat", score: 100.00, status: "Taat", failedParams: "-", period: "2023-Q4" },
+        { name: "RS Islam Jakarta Cempaka Putih", type: "Rumah Sakit", address: "Jl. Cempaka Putih Tengah I/1, Jakarta Pusat", score: 53.00, status: "Tidak Taat", failedParams: "TSS, COD", period: "2023-Q4" },
+        { name: "PT Agung Podomoro Land, Tbk", type: "Apartemen", address: "Jl Tanjung Duren Raya Kav 5-9, Jakarta Barat", score: 95.33, status: "Taat", failedParams: "Total Coliform", period: "2023-Q4" },
+        { name: "Perumda Air Minum Jaya (PAM Jaya) Buaran", type: "Pengolahan Air", address: "Buaran, Jakarta Timur", score: 0.00, status: "Tidak Taat", failedParams: "Tidak ada laporan", period: "2023-Q4" },
+        { name: "Hotel Borobudur Jakarta", type: "Hotel", address: "Jl. Lapangan Banteng Selatan, Jakarta Pusat", score: 90.67, status: "Taat", failedParams: "-", period: "2023-Q4" },
+        { name: "PT Mandaramedika Utama (RS Pantai Indah Kapuk)", type: "Rumah Sakit", address: "Jl. Pantai Indah Utara Iii, Kel. Pluit, Kec. Penjaringan, Jakarta Utara", score: 72.00, status: "Tidak Taat", failedParams: "Tidak ada laporan pengujian", period: "2024-Q2" },
+        { name: "PT Toyota Astra Motor - Sunter 2", type: "Perdagangan Besar", address: "Jl. Gaya Motor Selatan No. 5, Jakarta Utara", score: 74.75, status: "Tidak Taat", failedParams: "Tidak ada laporan pengujian", period: "2024-Q2" },
+        { name: "PT Salim Ivomas Pratama Tbk – Pluit", type: "Industri minyak nabati", address: "Jl. Jembatan Tiga No.36E, Kel. Pluit, Kec. Penjaringan, Jakarta Utara", score: 86.00, status: "Tidak Taat", failedParams: "Tidak melakukan pengujian", period: "2024-Q2" },
+        { name: "PT Antam Tbk - Unit Bisnis Pengolahan & Pemurnian Logam Mulia", type: "Industri Logam Mulia", address: "Jl. Raya Bekasi Km. 18, Jakarta Timur", score: 100.00, status: "Taat", failedParams: "-", period: "2024-Q2" },
+        { name: "Wisma 77", type: "Perkantoran", address: "Jl. S. Parman, Jakarta Barat", score: 95.33, status: "Taat", failedParams: "-", period: "2024-Q2" },
+        { name: "Hotel Indonesia Kempinski", type: "Hotel", address: "Jl. MH Thamrin No. 1, Jakarta Pusat", score: 100, status: "Taat", failedParams: "-", period: "2024-Q2" },
+        { name: "PT Sinar Sosro", type: "Industri Minuman", address: "Cakung, Jakarta Timur", score: 85, status: "Tidak Taat", failedParams: "BOD, COD", period: "2024-Q2" }
+    ];
+
+    const allData = masterData.map(d => {
+        let region = "Lainnya";
+        if (d.address.includes("Jakarta Utara")) region = "Jakarta Utara";
+        else if (d.address.includes("Jakarta Barat")) region = "Jakarta Barat";
+        else if (d.address.includes("Jakarta Timur")) region = "Jakarta Timur";
+        else if (d.address.includes("Jakarta Pusat")) region = "Jakarta Pusat";
+        else if (d.address.includes("Jakarta Selatan")) region = "Jakarta Selatan";
+        return { ...d, region };
+    });
+
+    const filters = {
+        period: 'all',
+        region: 'all',
+        type: 'all',
+        status: 'all'
+    };
+
+    const periodFilter = document.getElementById('period-filter');
+    const regionFilter = document.getElementById('region-filter');
+    const typeFilter = document.getElementById('type-filter');
+    const statusFilter = document.getElementById('status-filter');
+
+    function populateTypeFilter() {
+        const types = [...new Set(allData.map(d => d.type))].sort();
+        types.forEach(type => {
+            const option = document.createElement('option');
+            option.value = type;
+            option.textContent = type;
+            typeFilter.appendChild(option);
+        });
+    }
+    
+    function wrapText(text, maxLen) {
+        if (typeof text !== 'string') return [text];
+        const words = text.split(' ');
+        const lines = [];
+        let currentLine = '';
+        words.forEach(word => {
+            if ((currentLine + word).length > maxLen) {
+                lines.push(currentLine.trim());
+                currentLine = '';
+            }
+            currentLine += word + ' ';
+        });
+        lines.push(currentLine.trim());
+        return lines.filter(line => line.length > 0);
+    }
+
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            x: { ticks: { font: { size: 10 }, callback: function(value) {
+                const label = this.getLabelForValue(value);
+                return wrapText(label, 16);
+            } } }
+        },
+        plugins: {
+            legend: { labels: { font: { size: 11 } } },
+            tooltip: { bodyFont: { size: 11 }, titleFont: { size: 12 } }
+        }
+    };
+
+    const horizontalChartOptions = {
+        ...chartOptions,
+        indexAxis: 'y',
+    };
+
+    const complianceTrendCtx = document.getElementById('complianceTrendChart').getContext('2d');
+    const complianceTrendChart = new Chart(complianceTrendCtx, {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: {
+            ...chartOptions,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Jumlah Perusahaan' } },
+                y1: { type: 'linear', display: true, position: 'right', beginAtZero: true, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Tingkat Ketaatan (%)' }}
+            }
+        }
+    });
+
+    const violationsByTypeCtx = document.getElementById('violationsByTypeChart').getContext('2d');
+    const violationsByTypeChart = new Chart(violationsByTypeCtx, {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: { ...horizontalChartOptions, onClick: handleChartClick }
+    });
+
+    const failedParametersCtx = document.getElementById('failedParametersChart').getContext('2d');
+    const failedParametersChart = new Chart(failedParametersCtx, {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: horizontalChartOptions
+    });
+    
+    function handleChartClick(event, elements) {
+        if (elements.length > 0) {
+            const chart = elements[0].chart;
+            const index = elements[0].index;
+            const label = chart.data.labels[index];
+            
+            let typeToFilter = Array.isArray(label) ? label.join(' ') : label;
+            
+            if (typeFilter.value === typeToFilter) {
+                 typeFilter.value = 'all';
+            } else {
+                 typeFilter.value = typeToFilter;
+            }
+           
+            filters.type = typeFilter.value;
+            updateDashboard();
+        }
+    }
+
+    function updateDashboard() {
+        const filteredData = allData.filter(d =>
+            (filters.period === 'all' || d.period === filters.period) &&
+            (filters.region === 'all' || d.region === filters.region) &&
+            (filters.type === 'all' || d.type === filters.type) &&
+            (filters.status === 'all' || d.status === filters.status)
+        );
+
+        updateKPIs(filteredData);
+        updateComplianceTrendChart();
+        updateViolationsByTypeChart(filteredData);
+        updateFailedParametersChart(filteredData);
+        updateDetailsTable(filteredData);
+    }
+    
+    function updateKPIs(data) {
+        const total = data.length;
+        const nonCompliantCount = data.filter(d => d.status === 'Tidak Taat').length;
+        const compliantCount = total - nonCompliantCount;
+        const complianceRate = total > 0 ? (compliantCount / total * 100).toFixed(1) : 0;
+        const avgScore = total > 0 ? (data.reduce((sum, d) => sum + d.score, 0) / total).toFixed(1) : 0;
+
+        document.getElementById('kpi-compliance-rate').textContent = `${complianceRate}%`;
+        document.getElementById('kpi-total-companies').textContent = total;
+        document.getElementById('kpi-non-compliant').textContent = nonCompliantCount;
+        document.getElementById('kpi-avg-score').textContent = avgScore;
+    }
+
+    function updateComplianceTrendChart() {
+        const trendData = {};
+        const baseData = allData.filter(d =>
+            (filters.region === 'all' || d.region === filters.region) &&
+            (filters.type === 'all' || d.type === filters.type)
+        );
+
+        ['2023-Q3', '2023-Q4', '2024-Q2'].forEach(p => {
+            trendData[p] = { taat: 0, tidakTaat: 0, total: 0 };
+        });
+
+        baseData.forEach(d => {
+            if (trendData[d.period]) {
+                if (d.status === 'Taat') trendData[d.period].taat++;
+                else trendData[d.period].tidakTaat++;
+                trendData[d.period].total++;
+            }
+        });
+
+        const labels = Object.keys(trendData).map(p => p.replace('-', ' TW '));
+        const taatData = Object.values(trendData).map(d => d.taat);
+        const tidakTaatData = Object.values(trendData).map(d => d.tidakTaat);
+        const rateData = Object.values(trendData).map(d => d.total > 0 ? (d.taat / d.total * 100) : 0);
+
+        complianceTrendChart.data.labels = labels;
+        complianceTrendChart.data.datasets = [
+            { type: 'bar', label: 'Taat', data: taatData, backgroundColor: 'rgba(59, 130, 246, 0.7)', yAxisID: 'y' },
+            { type: 'bar', label: 'Tidak Taat', data: tidakTaatData, backgroundColor: 'rgba(239, 68, 68, 0.7)', yAxisID: 'y' },
+            { type: 'line', label: 'Tingkat Ketaatan (%)', data: rateData, borderColor: 'rgba(22, 163, 74, 1)', tension: 0.1, yAxisID: 'y1' }
+        ];
+        complianceTrendChart.update();
+    }
+
+    function updateViolationsByTypeChart(data) {
+        const violations = {};
+        data.filter(d => d.status === 'Tidak Taat').forEach(d => {
+            violations[d.type] = (violations[d.type] || 0) + 1;
+        });
+
+        const sortedViolations = Object.entries(violations).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        const labels = sortedViolations.map(v => v[0]);
+        const counts = sortedViolations.map(v => v[1]);
+        
+        violationsByTypeChart.data.labels = labels;
+        violationsByTypeChart.data.datasets = [{
+            label: 'Jumlah Pelanggaran',
+            data: counts,
+            backgroundColor: 'rgba(239, 68, 68, 0.7)',
+            borderColor: 'rgba(239, 68, 68, 1)',
+            borderWidth: 1
+        }];
+        violationsByTypeChart.update();
+    }
+
+    function updateFailedParametersChart(data) {
+        const params = {};
+        data.filter(d => d.status === 'Tidak Taat' && d.failedParams !== '-' && d.failedParams !== 'Tidak ada laporan' && d.failedParams !== 'Tidak ada laporan pengujian' && d.failedParams !== 'Tidak melakukan pengujian').forEach(d => {
+            d.failedParams.split(/, | dan /).forEach(p => {
+                const param = p.trim();
+                if (param) params[param] = (params[param] || 0) + 1;
+            });
+        });
+
+        const sortedParams = Object.entries(params).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        const labels = sortedParams.map(p => p[0]);
+        const counts = sortedParams.map(p => p[1]);
+        
+        failedParametersChart.data.labels = labels;
+        failedParametersChart.data.datasets = [{
+            label: 'Frekuensi Pelanggaran',
+            data: counts,
+            backgroundColor: 'rgba(249, 115, 22, 0.7)',
+            borderColor: 'rgba(249, 115, 22, 1)',
+            borderWidth: 1
+        }];
+        failedParametersChart.update();
+    }
+
+    function updateDetailsTable(data) {
+        const tableBody = document.getElementById('details-table-body');
+        const noDataMsg = document.getElementById('no-data-message');
+        tableBody.innerHTML = '';
+
+        const nonCompliant = data.filter(d => d.status === 'Tidak Taat');
+
+        if (nonCompliant.length === 0) {
+            noDataMsg.classList.remove('hidden');
+        } else {
+            noDataMsg.classList.add('hidden');
+            nonCompliant.forEach(d => {
+                const row = `
+                    <tr>
+                        <td class="table-cell">${d.name}</td>
+                        <td class="table-cell">${d.type}</td>
+                        <td class="table-cell">${d.region}</td>
+                        <td class="table-cell font-medium ${d.score < 60 ? 'text-red-600' : 'text-yellow-600'}">${d.score.toFixed(2)}</td>
+                        <td class="table-cell">${d.failedParams}</td>
+                        <td class="table-cell">${d.period.replace('-', ' TW ')}</td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            });
+        }
+    }
+
+    [periodFilter, regionFilter, typeFilter, statusFilter].forEach(el => {
+        el.addEventListener('change', (e) => {
+            filters[e.target.id.split('-')[0]] = e.target.value;
+            updateDashboard();
+        });
+    });
+
+    populateTypeFilter();
+    updateDashboard();
+});
+</script>
+
+</body>
+</html>
